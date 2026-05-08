@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#667eea">
+    <meta name="description" content="알라딘 API를 이용한 ISBN 바코드 스캔 도서 관리 앱">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="내 도서관">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%23667eea' width='180' height='180'/><text x='90' y='110' font-size='70' font-weight='bold' text-anchor='middle' fill='white' font-family='system-ui'>📚</text></svg>">
+    <link rel="manifest" href="manifest.json">
+    <title>Meine Kleine Bibliothek</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .container {
+            width: 100%;
+            height: 100%;
+            max-width: 100%;
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .header h1 {
+            font-size: 1.8em;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #reader {
+            flex: 1;
+            width: 100%;
+            border: none;
+        }
+
+        .controls {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            flex-shrink: 0;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button.active {
+            background: #667eea;
+            color: white;
+        }
+
+        button:hover {
+            opacity: 0.8;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .stat {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 0.9em;
+        }
+
+        .stat-number {
+            font-size: 1.5em;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.85em;
+        }
+
+        .status {
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: none;
+        }
+
+        .status.show {
+            display: block;
+        }
+
+        .status.success {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #81c784;
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef5350;
+        }
+
+        .status.info {
+            background: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #64b5f6;
+        }
+
+        .manual-input {
+            display: none;
+            margin-top: 15px;
+        }
+
+        .manual-input.show {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.95em;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        .form-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .form-actions button {
+            padding: 10px;
+            font-size: 0.9em;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px 20px;
+            border-radius: 12px;
+            max-width: 90%;
+            text-align: center;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-content h2 {
+            font-size: 1.5em;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .modal-content p {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .modal-content .check-icon {
+            font-size: 3em;
+            color: #66bb6a;
+            margin-bottom: 15px;
+        }
+
+        .modal-content .error-icon {
+            font-size: 3em;
+            color: #ef5350;
+            margin-bottom: 15px;
+        }
+
+        .modal-actions {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .book-info {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+            border-left: 4px solid #667eea;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .book-info h3 {
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 1em;
+        }
+
+        .book-info p {
+            color: #666;
+            font-size: 0.85em;
+            margin: 4px 0;
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 1.4em;
+            }
+
+            .header p {
+                font-size: 0.8em;
+            }
+
+            .controls {
+                padding: 15px;
+            }
+
+            button {
+                padding: 10px;
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 Meine Kleine Bibliothek</h1>
+            <p>나의 작은 도서관</p>
+        </div>
+
+        <div class="main">
+            <div id="reader"></div>
+        </div>
+
+        <div class="controls">
+            <div class="status" id="statusMessage"></div>
+
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-number" id="totalBooks">0</div>
+                    <div class="stat-label">등록된 책</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-number" id="todayBooks">0</div>
+                    <div class="stat-label">오늘 등록</div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button id="scanBtn" class="active">📱 바코드 스캔</button>
+                <button id="manualBtn">✏️ 수동 입력</button>
+            </div>
+
+            <div class="manual-input" id="manualForm">
+                <div class="form-group">
+                    <label>ISBN</label>
+                    <input type="text" id="manualISBN" placeholder="ISBN 13자리" maxlength="13">
+                </div>
+                <div class="form-group">
+                    <label>제목</label>
+                    <input type="text" id="manualTitle" placeholder="책 제목">
+                </div>
+                <div class="form-group">
+                    <label>저자</label>
+                    <input type="text" id="manualAuthor" placeholder="저자">
+                </div>
+                <div class="form-group">
+                    <label>출판사</label>
+                    <input type="text" id="manualPublisher" placeholder="출판사">
+                </div>
+                <div class="form-group">
+                    <label>출판일</label>
+                    <input type="text" id="manualPublished" placeholder="예: 2024-01-15">
+                </div>
+                <div class="form-group">
+                    <label>카테고리</label>
+                    <input type="text" id="manualCategory" placeholder="카테고리">
+                </div>
+                <div class="form-group">
+                    <label>메모 (선택)</label>
+                    <textarea id="manualNotes" placeholder="책에 대한 메모..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button id="saveManualBtn" style="background: #66bb6a; color: white; border-color: #66bb6a;">저장</button>
+                    <button id="cancelManualBtn">취소</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 성공 모달 -->
+    <div class="modal" id="successModal">
+        <div class="modal-content">
+            <div class="check-icon">✓</div>
+            <h2>저장되었습니다!</h2>
+            <p id="successMessage"></p>
+            <div class="modal-actions">
+                <button id="nextScanBtn" style="background: #667eea; color: white; border-color: #667eea;">다음 책 스캔</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 에러 모달 -->
+    <div class="modal" id="errorModal">
+        <div class="modal-content">
+            <div class="error-icon">⚠</div>
+            <h2 id="errorTitle">오류</h2>
+            <p id="errorMessage"></p>
+            <div id="bookInfoSection" class="book-info" style="display: none; margin-top: 15px;"></div>
+            <div class="modal-actions" id="errorActions">
+                <button id="retryBtn" style="background: #667eea; color: white; border-color: #667eea;">재시도</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ALADIN_API_KEY = 'ttbc5kc4hrfsr1304001';
+        const SHEET_ID = '1y7RED8sepB4bBG7fqP0AfSGioCserc_8yOIqk8Y_EEY';
+        
+        let scanner = null;
+        let isScanning = false;
+        let currentBookData = null;
+        let books = [];
+
+        // 로컬스토리지에서 책 목록 로드
+        function loadBooks() {
+            const saved = localStorage.getItem('aladdin-books');
+            if (saved) {
+                books = JSON.parse(saved);
+                updateStats();
+            }
+        }
+
+        // 통계 업데이트
+        function updateStats() {
+            const today = new Date().toDateString();
+            const todayCount = books.filter(b => new Date(b.addedDate).toDateString() === today).length;
+            
+            document.getElementById('totalBooks').textContent = books.length;
+            document.getElementById('todayBooks').textContent = todayCount;
+        }
+
+        // 상태 메시지 표시
+        function showStatus(message, type = 'info', duration = 3000) {
+            const el = document.getElementById('statusMessage');
+            el.textContent = message;
+            el.className = `status show ${type}`;
+            if (duration > 0) {
+                setTimeout(() => el.classList.remove('show'), duration);
+            }
+        }
+
+        // 스캔 시작
+        async function startScanning() {
+            if (isScanning) {
+                stopScanning();
+                return;
+            }
+
+            isScanning = true;
+            document.getElementById('scanBtn').classList.add('active');
+            document.getElementById('manualBtn').classList.remove('active');
+            document.getElementById('manualForm').classList.remove('show');
+
+            showStatus('📱 카메라를 준비 중입니다...', 'info');
+
+            try {
+                scanner = new Html5Qrcode("reader");
+                
+                await scanner.start(
+                    { facingMode: 'environment' },
+                    { fps: 15, qrbox: { width: 250, height: 250 } },
+                    async (decodedText) => {
+                        // ISBN 검증 (숫자만, 10-13자)
+                        const isbn = decodedText.replace(/\D/g, '');
+                        if (isbn.length >= 10) {
+                            await searchBook(isbn);
+                            await scanner.stop();
+                            isScanning = false;
+                        }
+                    },
+                    (error) => {
+                        // 스캔 계속
+                    }
+                );
+
+                showStatus('📱 카메라 활성화됨 - 바코드를 스캔하세요', 'info', 0);
+            } catch (err) {
+                showStatus('❌ 카메라를 사용할 수 없습니다', 'error');
+                isScanning = false;
+            }
+        }
+
+        // 스캔 중지
+        async function stopScanning() {
+            if (scanner) {
+                try {
+                    await scanner.stop();
+                } catch (err) {
+                    // 무시
+                }
+            }
+            isScanning = false;
+            document.getElementById('scanBtn').classList.remove('active');
+        }
+
+        // 알라딘 API 검색
+        async function searchBook(isbn) {
+            showStatus('📖 책 정보를 검색 중입니다...', 'info');
+            
+            try {
+                // CORS 프록시 사용
+                const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(
+                    `http://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=${ALADIN_API_KEY}&itemIdType=ISBN&ItemId=${isbn}&output=js&Version=20131124`
+                )}`;
+
+                const response = await fetch(proxyUrl);
+                const text = await response.text();
+
+                // JSONP 응답에서 JSON 추출
+                let jsonStr = text;
+                if (text.includes('(') && text.includes(')')) {
+                    jsonStr = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
+                }
+
+                const data = JSON.parse(jsonStr);
+
+                if (data.item && data.item.length > 0) {
+                    const book = data.item[0];
+                    currentBookData = {
+                        isbn: isbn,
+                        title: book.title || '제목 없음',
+                        author: book.author || '저자 없음',
+                        publisher: book.publisher || '출판사 없음',
+                        published: book.pubDate || '출판일 없음',
+                        category: book.categoryName || '분류 없음',
+                        notes: '',
+                        addedDate: new Date().toISOString()
+                    };
+
+                    await saveBook();
+                } else {
+                    showError('책 정보를 찾을 수 없습니다', 
+                        '알라딘 DB에 이 ISBN이 없습니다. 수동으로 입력하시겠어요?',
+                        () => showManualInput(isbn));
+                }
+            } catch (err) {
+                showError('검색 실패', 
+                    '알라딘 API 검색에 실패했습니다. 수동으로 입력하시겠어요?',
+                    () => showManualInput(isbn));
+            }
+        }
+
+        // 책 저장
+        async function saveBook() {
+            if (!currentBookData) return;
+
+            try {
+                books.push(currentBookData);
+                localStorage.setItem('aladdin-books', JSON.stringify(books));
+                updateStats();
+
+                // Google Sheets에 저장 (백그라운드에서)
+                saveToGoogleSheets(currentBookData);
+
+                // 성공 모달 표시
+                showSuccess(currentBookData.title);
+                currentBookData = null;
+            } catch (err) {
+                showError('저장 실패', '책을 저장할 수 없습니다');
+            }
+        }
+
+        // Google Sheets에 저장
+        async function saveToGoogleSheets(book) {
+            try {
+                // Google Sheets API를 사용하여 데이터 추가
+                const payload = {
+                    range: '도서목록!A:H',
+                    values: [[
+                        book.title,
+                        book.author,
+                        book.publisher,
+                        book.published,
+                        book.isbn,
+                        book.category,
+                        new Date(book.addedDate).toLocaleString('ko-KR'),
+                        book.notes
+                    ]]
+                };
+
+                // 주의: 웹앱에서는 CORS 제약이 있어, 여기서는 로컬에만 저장합니다
+                // 실제 Google Sheets 동기화는 별도의 Apps Script가 필요합니다
+                console.log('Book saved locally:', book);
+            } catch (err) {
+                console.log('Google Sheets 동기화 실패 (로컬 저장만 진행됨)');
+            }
+        }
+
+        // 성공 모달
+        function showSuccess(title) {
+            document.getElementById('successMessage').textContent = `"${title}"이(가) 저장되었습니다`;
+            document.getElementById('successModal').classList.add('show');
+            
+            setTimeout(() => {
+                document.getElementById('successModal').classList.remove('show');
+                startScanning();
+            }, 2000);
+        }
+
+        // 에러 모달
+        function showError(title, message, onRetry = null) {
+            document.getElementById('errorTitle').textContent = title;
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorModal').classList.add('show');
+
+            const retryBtn = document.getElementById('retryBtn');
+            retryBtn.onclick = () => {
+                document.getElementById('errorModal').classList.remove('show');
+                if (onRetry) onRetry();
+                else startScanning();
+            };
+        }
+
+        // 수동 입력 폼 표시
+        function showManualInput(isbn = '') {
+            document.getElementById('manualISBN').value = isbn;
+            document.getElementById('manualForm').classList.add('show');
+            document.getElementById('manualBtn').classList.add('active');
+            document.getElementById('scanBtn').classList.remove('active');
+            document.getElementById('manualTitle').focus();
+        }
+
+        // 수동 입력 저장
+        function saveManualBook() {
+            const isbn = document.getElementById('manualISBN').value.trim();
+            const title = document.getElementById('manualTitle').value.trim();
+            const author = document.getElementById('manualAuthor').value.trim();
+            const publisher = document.getElementById('manualPublisher').value.trim();
+            const published = document.getElementById('manualPublished').value.trim();
+            const category = document.getElementById('manualCategory').value.trim();
+            const notes = document.getElementById('manualNotes').value.trim();
+
+            if (!isbn || !title) {
+                showStatus('❌ ISBN과 제목은 필수입니다', 'error');
+                return;
+            }
+
+            currentBookData = {
+                isbn,
+                title,
+                author: author || '저자 없음',
+                publisher: publisher || '출판사 없음',
+                published: published || '출판일 없음',
+                category: category || '분류 없음',
+                notes,
+                addedDate: new Date().toISOString()
+            };
+
+            // 폼 초기화
+            document.getElementById('manualISBN').value = '';
+            document.getElementById('manualTitle').value = '';
+            document.getElementById('manualAuthor').value = '';
+            document.getElementById('manualPublisher').value = '';
+            document.getElementById('manualPublished').value = '';
+            document.getElementById('manualCategory').value = '';
+            document.getElementById('manualNotes').value = '';
+            document.getElementById('manualForm').classList.remove('show');
+
+            saveBook();
+        }
+
+        // 이벤트 리스너
+        document.getElementById('scanBtn').addEventListener('click', startScanning);
+        document.getElementById('manualBtn').addEventListener('click', () => showManualInput());
+        document.getElementById('saveManualBtn').addEventListener('click', saveManualBook);
+        document.getElementById('cancelManualBtn').addEventListener('click', () => {
+            document.getElementById('manualForm').classList.remove('show');
+            document.getElementById('scanBtn').classList.add('active');
+            document.getElementById('manualBtn').classList.remove('active');
+        });
+
+        document.getElementById('nextScanBtn').addEventListener('click', () => {
+            document.getElementById('successModal').classList.remove('show');
+            startScanning();
+        });
+
+        // Enter 키로 수동 입력 저장
+        document.getElementById('manualNotes').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                saveManualBook();
+            }
+        });
+
+        // 초기화
+        loadBooks();
+        startScanning();
+
+        // Service Worker 등록 (PWA 지원)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('data:application/javascript,' + encodeURIComponent(`
+                self.addEventListener('install', () => {
+                    self.skipWaiting();
+                });
+                self.addEventListener('activate', () => {
+                    self.clients.claim();
+                });
+                self.addEventListener('fetch', (event) => {
+                    if (event.request.method !== 'GET') return;
+                    event.respondWith(
+                        caches.match(event.request).catch(() => fetch(event.request))
+                    );
+                });
+            `)).catch(() => {});
+        }
+    </script>
+</body>
+</html>
